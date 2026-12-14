@@ -1,13 +1,13 @@
 # RMW-Zenoh router docker
 
-This is a docker for a ROS2 Zenoh-RMW router. The router is installed using `apt`.
+This is a docker for a ROS2 Zenoh router. The router is installed using `apt`.
 
 ## Build
 
 From this project directory call:
 
 ```sh
-docker image build --rm -t rmw_zenoh_router:jazzy $PWD
+docker image build -t rmw_zenoh_router:jazzy $PWD
 ```
 
 ## Start manually
@@ -42,6 +42,7 @@ To uninstall:
 ```sh
 sudo systemctl stop rmw_zenoh_router.service
 sudo systemctl disable rmw_zenoh_router.service
+sudo rm /etc/systemd/system/rmw_zenoh_router.service
 sudo systemctl daemon-reload
 ```
 
