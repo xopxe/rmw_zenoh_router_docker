@@ -1,14 +1,16 @@
 [Unit]
 Description=Zenoh-RMW Router
-After=docker.service
+After=docker.service network-online.target
 Requires=docker.service
+Wants=network-online.target
 
 [Service]
 Type=exec
-Restart=no
-ExecStartPre=-/usr/bin/docker rm %n
-ExecStart=docker run --init \
-  --user ubuntu --network=host --ipc=host \
+Restart=on-failure
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f %n
+ExecStart=/usr/bin/docker run --init \
+  --network=host --ipc=host \
   -v /home/odroid/rmw_zenoh_router_docker:/rmw_zenoh_router \
   --name %n --rm \
   rmw_zenoh_router:jazzy

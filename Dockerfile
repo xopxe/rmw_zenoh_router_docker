@@ -1,46 +1,36 @@
 ARG ROS_DISTRO=jazzy
 FROM ros:${ROS_DISTRO}-ros-core
 
-# Add ubuntu user with same UID and GID as your host system, if it doesn't already exist
-# Since Ubuntu 24.04, a non-root user is created by default with the name vscode and UID=1000
+# Non-root user that runs the router. Images based on Ubuntu 24.04 (ROS Jazzy and later)
+# already ship an "ubuntu" user with UID 1000; create it on older bases.
 ARG USERNAME=ubuntu
-ARG USER_UID=1000
-ARG USER_GID=$USER_UID
-RUN if ! id -u $USER_UID >/dev/null 2>&1; then \
-        groupadd --gid $USER_GID $USERNAME && \
-        useradd -s /bin/bash --uid $USER_UID --gid $USER_GID -m $USERNAME; \
-    fi
-# Add sudo support for the non-root user
-RUN apt-get update && \
-    apt-get install -y sudo && \
-    echo "$USERNAME ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/$USERNAME && \
-    echo "Defaults env_keep = \"http_proxy ftp_proxy\"" >> /etc/sudoers.d/$USERNAME && \
-    chmod 0440 /etc/sudoers.d/$USERNAME
+RUN id -u ${USERNAME} >/dev/null 2>&1 || useradd -m -s /bin/bash ${USERNAME}
+
+# Upgrade and install rmw-zenoh-cpp
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends \
+       ros-${ROS_DISTRO}-rmw-zenoh-cpp \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy the zenoh_start.sh into the image and adjust permissions
+COPY zenoh_start.sh /zenoh_start.sh
+RUN chmod +x /zenoh_start.sh
 
 # Switch from root to user
-USER $USERNAME
-
-# Upgrade and Install rmw-zenoh-cpp
-RUN sudo apt update \
-    && sudo apt upgrade -y \
-    && sudo apt install -y \
-    ros-${ROS_DISTRO}-rmw-zenoh-cpp \
-    && sudo rm -rf /var/lib/apt/lists/*
+USER ${USERNAME}
 
 WORKDIR /rmw_zenoh_router
 
 ENV ZENOH_ROUTER_CONFIG_URI=/rmw_zenoh_router/zenoh_router_config.json5
 ENV ZENOH_SESSION_CONFIG_URI=/rmw_zenoh_router/zenoh_session_config.json5
 ENV RMW_IMPLEMENTATION=rmw_zenoh_cpp
-ENV RUST_LOG=zenoh=info,zenoh_transport=debug
+# For more detail, override at run time, e.g. -e RUST_LOG=zenoh=info,zenoh_transport=debug
+ENV RUST_LOG=zenoh=info
 
-# Expose the Zenoh router port (optional)
-EXPOSE 7447/udp
+# Zenoh router TCP listener and multicast scouting
+# (documentation only: the container runs with --network=host)
 EXPOSE 7447/tcp
-
-# Copy the zenoh_start.sh into the image and adjust permissions
-COPY zenoh_start.sh /zenoh_start.sh
-RUN sudo chmod +x /zenoh_start.sh
+EXPOSE 7446/udp
 
 ENTRYPOINT [ "/zenoh_start.sh" ]
-
