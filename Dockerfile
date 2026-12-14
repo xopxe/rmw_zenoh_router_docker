@@ -1,8 +1,18 @@
 ARG ROS_DISTRO=jazzy
-FROM ros:${ROS_DISTRO}-ros-core
+# Ubuntu release matching ROS_DISTRO (e.g. jazzy: noble, humble: jammy)
+ARG UBUNTU=noble
 
-# Non-root user that runs the router. Images based on Ubuntu 24.04 (ROS Jazzy and later)
-# already ship an "ubuntu" user with UID 1000; create it on older bases.
+# Only used to borrow the ROS 2 apt source (with its signing key embedded)
+FROM ros:${ROS_DISTRO}-ros-core AS ros
+
+FROM ubuntu:${UBUNTU}
+ARG ROS_DISTRO
+ARG DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=${ROS_DISTRO}
+COPY --from=ros /usr/share/ros-apt-source/ros2.sources /etc/apt/sources.list.d/ros2.sources
+
+# Non-root user that runs the router. Ubuntu 24.04 and later already ship
+# an "ubuntu" user with UID 1000; create it on older bases.
 ARG USERNAME=ubuntu
 RUN id -u ${USERNAME} >/dev/null 2>&1 || useradd -m -s /bin/bash ${USERNAME}
 
